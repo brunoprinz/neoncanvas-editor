@@ -384,17 +384,18 @@ const EditableText = ({ layer, isSelected, onSelect, onChange, tool }: {
 interface CanvasStageProps {
   layers: Layer[];
   selectedId: string | null;
-  tool: 'select' | 'eraser' | 'hand' | 'magic-wand' | 'protection-brush' | 'protection-eraser';
+  tool: 'select' | 'eraser' | 'hand' | 'magic-wand' | 'protection-brush' | 'protection-eraser' | 'paint-bucket';
   eraserSize: number;
   brushSize: number;
   magicWandTolerance: number;
+  fillColor: string;
   onSelect: (id: string | null) => void;
   onChange: (id: string, attrs: Partial<Layer>) => void;
   zoom: number;
 }
 
 export const CanvasStage: React.FC<CanvasStageProps> = ({ 
-  layers, selectedId, tool, eraserSize, brushSize, magicWandTolerance, onSelect, onChange, zoom 
+  layers, selectedId, tool, eraserSize, brushSize, magicWandTolerance, fillColor, onSelect, onChange, zoom 
 }) => {
   const stageRef = useRef<Konva.Stage>(null);
   const isDrawing = useRef(false);
@@ -421,7 +422,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
       } else {
           stage.container().style.cursor = 'crosshair';
       }
-    } else if (tool === 'magic-wand') {
+    } else if (tool === 'magic-wand' || tool === 'paint-bucket') {
        stage.container().style.cursor = 'crosshair';
     } else if (tool === 'hand') {
        stage.container().style.cursor = 'grab';
@@ -430,7 +431,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
     }
   }, [tool, eraserSize, brushSize, zoom]);
 
-  const handleMagicWand = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>, layer: ImageLayer, parent: Konva.Group) => {
+  const handleFloodFill = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>, layer: ImageLayer, parent: Konva.Group, mode: 'erase' | 'fill') => {
     const stage = e.target.getStage();
     const pos = stage?.getPointerPosition();
     if (!pos) return;
@@ -481,6 +482,21 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
                 maskCtx.stroke();
             });
             
+            // Handle protection eraser
+            if (layer.protectionEraserLines && layer.protectionEraserLines.length > 0) {
+                maskCtx.globalCompositeOperation = 'destination-out';
+                maskCtx.strokeStyle = '#000000';
+                layer.protectionEraserLines.forEach(line => {
+                    maskCtx.lineWidth = line.size;
+                    maskCtx.beginPath();
+                    maskCtx.moveTo(line.points[0], line.points[1]);
+                    for(let i=2; i<line.points.length; i+=2) {
+                        maskCtx.lineTo(line.points[i], line.points[i+1]);
+                    }
+                    maskCtx.stroke();
+                });
+            }
+            
             protectionData = maskCtx.getImageData(0, 0, layer.width, layer.height).data;
         }
     }
@@ -498,7 +514,19 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
     const bTarget = data[startIdx + 2];
     const aTarget = data[startIdx + 3];
 
-    if (aTarget === 0) return; // Already transparent
+    // If mode is fill and we click on the exact same color, do nothing to avoid infinite loops or useless work
+    // Parse fill color
+    let rFill = 0, gFill = 0, bFill = 0, aFill = 255;
+    if (mode === 'fill') {
+        const hex = fillColor;
+        rFill = parseInt(hex.slice(1, 3), 16);
+        gFill = parseInt(hex.slice(3, 5), 16);
+        bFill = parseInt(hex.slice(5, 7), 16);
+        
+        if (rTarget === rFill && gTarget === gFill && bTarget === bFill && aTarget === 255) return;
+    } else {
+        if (aTarget === 0) return; // Already transparent
+    }
 
     saveHistory();
 
@@ -514,8 +542,19 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
         const b = data[idx + 2];
         const a = data[idx + 3];
         
-        if (a === 0) return false; 
-
+        // If erasing, we skip already transparent pixels
+        if (mode === 'erase' && a === 0) return false;
+        
+        // If filling, we might want to fill transparent pixels too
+        // If target was transparent, we match transparent pixels
+        if (aTarget === 0) {
+            return a === 0;
+        }
+        
+        // If target was not transparent, we match color
+        if (a === 0) return false; // Don't match transparent if target is opaque? 
+        // Actually standard paint bucket fills transparent areas if clicked on transparent.
+        
         const dr = r - rTarget;
         const dg = g - gTarget;
         const db = b - bTarget;
@@ -532,20 +571,22 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
         visited[visitedIdx] = 1;
 
         // Check protection mask
-        // If protectionData exists and the pixel is white (or non-transparent/black depending on how we drew it)
-        // We drew white lines on transparent black. So check alpha or R/G/B.
-        // protectionData[idx + 3] > 0 means something was drawn there.
         let isProtected = false;
         if (protectionData) {
-            // Check alpha channel of mask
             if (protectionData[idx + 3] > 0) {
                 isProtected = true;
             }
         }
 
         if (!isProtected) {
-            // Set alpha to 0
-            data[idx + 3] = 0;
+            if (mode === 'erase') {
+                data[idx + 3] = 0;
+            } else {
+                data[idx] = rFill;
+                data[idx + 1] = gFill;
+                data[idx + 2] = bFill;
+                data[idx + 3] = aFill;
+            }
         }
 
         // Check neighbors
@@ -655,7 +696,9 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
                      }
                  }
              } else if (tool === 'magic-wand') {
-                 handleMagicWand(e, selectedLayer as ImageLayer, parent as Konva.Group);
+                 handleFloodFill(e, selectedLayer as ImageLayer, parent as Konva.Group, 'erase');
+             } else if (tool === 'paint-bucket') {
+                 handleFloodFill(e, selectedLayer as ImageLayer, parent as Konva.Group, 'fill');
              }
         }
       }

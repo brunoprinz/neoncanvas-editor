@@ -5,12 +5,12 @@ import { LayerList } from '@/components/LayerList';
 import { PropertiesPanel } from '@/components/PropertiesPanel';
 import { createImageLayer, createTextLayer } from '@/types';
 import { useDropzone } from 'react-dropzone';
-import { MousePointer2, Eraser, Type, Image as ImageIcon, Download, ZoomIn, ZoomOut, Hand, Sparkles, Wand2, Shield } from 'lucide-react';
+import { MousePointer2, Eraser, Type, Image as ImageIcon, Download, ZoomIn, ZoomOut, Hand, Sparkles, Wand2, Shield, PaintBucket } from 'lucide-react';
 
 const App = () => {
   const { 
-    layers, selectedId, tool, eraserSize, brushSize, magicWandTolerance, zoom,
-    setLayers, addLayer, updateLayer, selectLayer, setTool, setEraserSize, setBrushSize, setMagicWandTolerance, setZoom,
+    layers, selectedId, tool, eraserSize, brushSize, magicWandTolerance, fillColor, zoom,
+    setLayers, addLayer, updateLayer, selectLayer, setTool, setEraserSize, setBrushSize, setMagicWandTolerance, setFillColor, setZoom,
     saveHistory, undo, redo
   } = useStore();
 
@@ -122,6 +122,12 @@ const App = () => {
             label="Magic Wand" 
             active={tool === 'magic-wand'} 
             onClick={() => setTool('magic-wand')} 
+          />
+           <ToolButton 
+            icon={<PaintBucket size={20} />} 
+            label="Paint Bucket" 
+            active={tool === 'paint-bucket'} 
+            onClick={() => setTool('paint-bucket')} 
           />
            <ToolButton 
             icon={<Shield size={20} />} 
@@ -248,6 +254,31 @@ const App = () => {
             </div>
         )}
 
+        {tool === 'paint-bucket' && (
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-[#222] border border-zinc-700 rounded-full px-6 py-2 flex items-center gap-4 z-40 shadow-xl">
+                <span className="text-xs font-medium text-white">Tolerance</span>
+                <input 
+                    type="range" 
+                    min="0" 
+                    max="100" 
+                    value={magicWandTolerance} 
+                    onChange={(e) => setMagicWandTolerance(parseInt(e.target.value))}
+                    className="w-24 accent-indigo-500"
+                />
+                <span className="text-xs w-6 mr-2">{magicWandTolerance}</span>
+                
+                <div className="w-px h-6 bg-zinc-600 mx-2"></div>
+                
+                <span className="text-xs font-medium text-white">Color</span>
+                <input 
+                    type="color" 
+                    value={fillColor} 
+                    onChange={(e) => setFillColor(e.target.value)}
+                    className="w-8 h-8 rounded cursor-pointer border-none bg-transparent"
+                />
+            </div>
+        )}
+
         {tool === 'protection-brush' && (
             <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-[#222] border border-zinc-700 rounded-full px-6 py-2 flex items-center gap-4 z-40 shadow-xl">
                 <span className="text-xs font-medium text-white">Brush Size</span>
@@ -270,6 +301,7 @@ const App = () => {
             eraserSize={eraserSize}
             brushSize={brushSize}
             magicWandTolerance={magicWandTolerance}
+            fillColor={fillColor}
             onSelect={selectLayer}
             onChange={updateLayer}
             zoom={zoom}

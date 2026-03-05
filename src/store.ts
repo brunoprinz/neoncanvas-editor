@@ -4,10 +4,11 @@ import { Layer, createTextLayer, createImageLayer } from '@/types';
 interface AppState {
   layers: Layer[];
   selectedId: string | null;
-  tool: 'select' | 'eraser' | 'hand' | 'magic-wand' | 'protection-brush' | 'protection-eraser';
+  tool: 'select' | 'eraser' | 'hand' | 'magic-wand' | 'protection-brush' | 'protection-eraser' | 'paint-bucket';
   eraserSize: number;
   brushSize: number;
   magicWandTolerance: number;
+  fillColor: string;
   zoom: number;
   
   past: Layer[][];
@@ -17,10 +18,11 @@ interface AppState {
   addLayer: (layer: Layer) => void;
   updateLayer: (id: string, updates: Partial<Layer>) => void;
   selectLayer: (id: string | null) => void;
-  setTool: (tool: 'select' | 'eraser' | 'hand' | 'magic-wand' | 'protection-brush' | 'protection-eraser') => void;
+  setTool: (tool: 'select' | 'eraser' | 'hand' | 'magic-wand' | 'protection-brush' | 'protection-eraser' | 'paint-bucket') => void;
   setEraserSize: (size: number) => void;
   setBrushSize: (size: number) => void;
   setMagicWandTolerance: (tolerance: number) => void;
+  setFillColor: (color: string) => void;
   setZoom: (zoom: number) => void;
   
   saveHistory: () => void;
@@ -35,6 +37,7 @@ export const useStore = create<AppState>((set, get) => ({
   eraserSize: 20,
   brushSize: 20,
   magicWandTolerance: 20,
+  fillColor: '#ffffff',
   zoom: 1,
   past: [],
   future: [],
@@ -52,6 +55,7 @@ export const useStore = create<AppState>((set, get) => ({
   setEraserSize: (size) => set({ eraserSize: size }),
   setBrushSize: (size) => set({ brushSize: size }),
   setMagicWandTolerance: (tolerance) => set({ magicWandTolerance: tolerance }),
+  setFillColor: (color) => set({ fillColor: color }),
   setZoom: (zoom) => set({ zoom }),
 
   saveHistory: () => set((state) => {
