@@ -1,0 +1,5 @@
+{
+  "name": "NeonCanvas Editor",
+  "description": "Advanced image editor with layers, manual background removal, glow effects, and extensive adjustments.",
+  "requestFramePermissions": []
+}
